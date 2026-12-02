@@ -1,5 +1,5 @@
 // Offline cache for Aishwarya Bill. Bump VERSION when files change.
-const VERSION = 'ab-v1.0.0';
+const VERSION = 'ab-v1.1.0';
 const FILES = ['./','index.html','style.css','app.js','config.js','manifest.webmanifest',
   'vendor/xlsx.core.min.js','vendor/firebase-app-compat.js','vendor/firebase-auth-compat.js','vendor/firebase-firestore-compat.js',
   'fonts/nsd-devanagari-400.woff2','fonts/nsd-devanagari-700.woff2','fonts/nsd-latin-400.woff2','fonts/nsd-latin-700.woff2',

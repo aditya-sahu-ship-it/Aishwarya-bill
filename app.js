@@ -341,6 +341,7 @@ function viewNew(){
     bar = `<div class="total-bar"><span>${t('billTotal')}</span><b>₹${fmtP(tot)}</b></div>`;
   }
   v.innerHTML = `
+  ${Sync.state==='signedout'?`<div class="card" style="background:#fff4d6;border-color:#e6c35c"><b>☁️ ${LANG==='hi'?'सिंक बंद है':'Sync is off'}</b><br><span class="small">${LANG==='hi'?'फ़ोन और कंप्यूटर में एक जैसे बिल के लिए सेटिंग में साइन इन करें।':'Sign in under Settings so phone and computer share the same bills.'}</span><div class="btns"><button class="btn small primary" id="goSync">${LANG==='hi'?'साइन इन करें':'Sign in'}</button></div></div>`:''}
   <h2>${D.id? t('editing')+' #'+esc(D.billNo) : t('newBill')}</h2>
   <div class="seg" id="modeSeg"><button data-m="auto" class="${auto?'on':''}">${t('modeAuto')}</button><button data-m="item" class="${!auto?'on':''}">${t('modeItem')}</button></div>
   <div class="card" style="margin-top:12px">
@@ -382,6 +383,7 @@ function viewNew(){
   const bind=(id,key)=>{ const el=$(id); if(el) el.oninput=()=>{ D[key]=el.value; saveDraft(); }; };
   bind('#fBillNo','billNo'); bind('#fDate','date'); bind('#fBillTo','billTo'); bind('#fAddr','address'); bind('#fFrom','from'); bind('#fTo','to'); bind('#fTarget','target'); bind('#fCount','count');
   $('#pickCust').onclick=pickCustomer;
+  const gs=$('#goSync'); if(gs) gs.onclick=()=>go('settings');
   if(auto){
     $$('[data-c]').forEach(b=>b.onclick=()=>{ D.count=Math.max(1,(parseInt($('#fCount').value)||0)+Number(b.dataset.c)); $('#fCount').value=D.count; saveDraft(); });
     $('#makeBtn').onclick=()=>makeAuto(true);
@@ -788,7 +790,7 @@ const Sync = (()=>{
       fb = firebase.apps.length ? firebase.app() : firebase.initializeApp(c);
       db = firebase.firestore();
       try{ await db.enablePersistence({synchronizeTabs:true}); }catch(e){}
-      firebase.auth().onAuthStateChanged(u=>{ user=u; if(u) start(); else { stop(); state='signedout'; renderDot(); if(TAB==='settings') render(); } });
+      firebase.auth().onAuthStateChanged(u=>{ user=u; if(u) start(); else { stop(); state='signedout'; renderDot(); softRender(); } });
     }catch(e){ err=String(e.message||e); state='error'; renderDot(); }
   }
   function stop(){ unsubs.forEach(f=>f()); unsubs=[]; }
@@ -810,7 +812,7 @@ const Sync = (()=>{
         state=snap.metadata.fromCache && !navigator.onLine ? 'offline':'on'; renderDot();
       }, e=>{ err=String(e.message||e); state='error'; renderDot(); }));
     });
-    if(TAB==='settings') render();
+    softRender();
   }
   function push(c, rec){ if(!db||!user) return; db.collection('shops').doc(user.uid).collection(c).doc(rec.id).set(JSON.parse(JSON.stringify(rec))).catch(e=>{ err=String(e.message||e); state='error'; renderDot(); }); }
   function renderDot(){ const el=$('#syncDot'); if(!el) return;
@@ -844,7 +846,8 @@ const Sync = (()=>{
       if(!window.firebase){ toast('Sync not loaded yet (offline?)'); return; }
       const e=$('#fe',box).value.trim(), p=$('#fp',box).value;
       try{ await firebase.auth().signInWithEmailAndPassword(e,p); err=''; }
-      catch(x){ if(x.code==='auth/user-not-found'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'){
+      catch(x){ if(x.code==='auth/operation-not-allowed'){ err=LANG==='hi'?'Firebase में Email/Password साइन-इन चालू नहीं है।':'Email/Password sign-in is not enabled in Firebase yet.'; render(); return; }
+        if(x.code==='auth/user-not-found'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'){
           try{ await firebase.auth().createUserWithEmailAndPassword(e,p); err=''; }catch(y){ err=y.message; render(); } }
         else { err=x.message; render(); } }
     };
@@ -852,13 +855,13 @@ const Sync = (()=>{
   }
   window.addEventListener('online', ()=>{ if(user){ state='on'; renderDot(); } });
   window.addEventListener('offline', ()=>{ if(user){ state='offline'; renderDot(); } });
-  return {init, push, renderDot, renderBox};
+  return {init, push, renderDot, renderBox, get state(){ return state; }};
 })();
 // re-render after cloud changes, but never while the person is typing
 const softRender = debounce(()=>{ const a=document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { softRender(); return; } if(!document.querySelector('.modal-bg')) render(); }, 600);
 
 // ---------------------------------------------------------------- boot
-const VERSION='1.0.0';
+const VERSION='1.1.0';
 async function boot(){
   await loadAll();
   if(!S.products.size && !localStorage.getItem('seeded')){ loadSample(); try{ localStorage.setItem('seeded','1'); }catch(e){} }
